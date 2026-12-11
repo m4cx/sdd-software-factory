@@ -1,50 +1,77 @@
-# [PROJECT_NAME] Constitution
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+<!-- SYNC IMPACT REPORT
+Version change: 1.0.0 → 1.0.1
+Modified principles: I. Specification Language (ASD-STE100) — rewritten in ASD-STE100 style. No semantic change.
+Added sections: none (section "Scope of Application" renamed to "Scope" for simpler wording)
+Removed sections: none
+Deferred items: none — no template placeholders retained
+-->
+
+# SDD Software Factory Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
-<!-- Example: I. Library-First -->
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+### I. Specification Language (ASD-STE100)
 
-### [PRINCIPLE_2_NAME]
-<!-- Example: II. CLI Interface -->
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+All project text is in English. All writers follow ASD-STE100
+(Simplified Technical English).
 
-### [PRINCIPLE_3_NAME]
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+Rules:
 
-### [PRINCIPLE_4_NAME]
-<!-- Example: IV. Integration Testing -->
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+- Write specification files, plan and task documents, code comments,
+  documentation, README files, commit messages, and pull request descriptions
+  in English.
+- Use controlled vocabulary. Use active voice. Use short sentences. Put one
+  instruction in one sentence. Use the fewest words possible.
+- Keep tool names, identifiers, and file names as keywords. Do not reword
+  them.
+- Team members can talk in any language. This rule applies to written
+  project text only. It does not apply to conversation.
 
-### [PRINCIPLE_5_NAME]
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+Reason: One controlled language makes project text clear and easy to check
+and easy to translate. The language of talk must not go into project text.
 
-## [SECTION_2_NAME]
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+## Scope
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+This rule applies to every person and every agent in this project.
 
-## [SECTION_3_NAME]
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
+The rule covers:
 
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+- All files in `.specify/` (constitution, specs, plans, tasks, checklists)
+- Code comments and commit messages
+- README files and documentation
+- Pull request and issue descriptions
+
+Do not apply the rule to:
+
+- Code names that external interfaces or existing conventions define
+- Quoted text from other sources
+- Chat and conversation. Chat can use any language.
+
+## Compliance Review
+
+- Check the language in every review of a specification, a plan, a task
+  list, or a code change. The text must be English in ASD-STE100 style.
+- If text does not obey the rules, reject the change. Or fix the text
+  before you approve it.
+- Quoted material and keywords are not violations. Flag a word only when a
+  writer can reword it.
 
 ## Governance
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
+- This constitution has priority over all other project rules and
+  conventions.
+- To change this constitution:
+  1. Write a change proposal.
+  2. Increase the version number.
+  3. Write a new Sync Impact Report.
+  4. Get approval from the project owner.
+- Version numbers:
+  - MAJOR: You remove a principle. Or you change a principle in a way
+    that breaks old rules.
+  - MINOR: You add a principle. Or you add large new guidance.
+  - PATCH: You add small clarifications or wording fixes.
+- Every pull request and review must show that the change obeys this
+  constitution. A change that does not obey the principles must have a
+  written reason in the change itself.
 
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.1 | **Ratified**: 2026-12-11 | **Last Amended**: 2026-12-11
