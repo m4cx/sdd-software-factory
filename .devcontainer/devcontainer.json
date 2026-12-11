@@ -1,0 +1,168 @@
+// Format/options: https://aka.ms/devcontainer.json and https://containers.dev/options.json
+//
+// Sandbox for "all-in-quiz":
+// - .NET 10 SDK (current LTS) via the official dev container image (Ubuntu 24.04 "noble")
+// - Node.js 24 (current LTS) via the node feature from devcontainers/features
+// - Claude Code (devcontainer feature) + herdr inside the sandbox, talking to Ollama cloud models (see .devcontainer/setup-claude.sh)
+// - Aspire CLI (installed by .devcontainer/setup-claude.sh) for `aspire run` on the AppHost
+// - ASP.NET HTTPS dev certificate (generated + trusted by .devcontainer/setup-claude.sh)
+// - Ports for ASP.NET (5000/5001) and common web dev servers (3000, 5173, 4173)
+// - The host Podman machine must use the applehv provider (libkrun dies/drops the
+//   VS Code connection regularly) — see README "One-time host setup (Podman)"
+{
+  "name": "sdd-software-factory",
+
+  // Official .NET dev image: .NET 10 SDK + git/zsh/common-utils.
+  // Other variants: 8.0-bookworm, 9.0-noble, ... — https://mcr.microsoft.com/en-us/product/devcontainers/dotnet/tags
+  "image": "mcr.microsoft.com/devcontainers/dotnet:10.0-noble",
+
+  // Node.js as a feature on top of the .NET image. "24" = current LTS (supported until 04/2028).
+  // Alternatively "lts" — but that tracks the latest LTS on every rebuild.
+  "features": {
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "24"
+    },
+    // Claude Code CLI + VS Code extension (official feature). The tag pins the
+    // feature's install script, not the CLI release; auto-update is disabled below.
+    // To pin the CLI itself, install it in a Dockerfile via
+    // `npm install -g @anthropic-ai/claude-code@X.Y.Z` instead of using this feature.
+    "ghcr.io/anthropics/devcontainer-features/claude-code:1.0": {}
+  },
+
+  "remoteUser": "vscode",
+
+  // `--security-opt label=disable` turns off SELinux confinement (sVirt) for the
+  // sandbox. Without it, a Podman host with SELinux enforcing (e.g. the Fedora VM
+  // behind `podman machine` on macOS) blocks access to the mounted Podman socket:
+  // each container gets its own MCS category pair, but the socket carries the
+  // categories of a foreign container, so even `ls` on the mount fails with
+  // "permission denied" — for root too.
+  //
+  // Note: on `podman machine` the socket inode is served rootful (root:root
+  // 0660), so the sandbox's `vscode` user still cannot connect — unrelated to
+  // SELinux. .devcontainer/setup-claude.sh opens the mode (chmod 0666) on
+  // every start. See README "Container engine inside the sandbox (Podman
+  // socket mount)".
+  "runArgs": ["--userns=keep-id", "--security-opt", "label=disable"],
+
+  // Persist Claude Code state (sessions, settings, project trust) across rebuilds.
+  // One volume per dev container; CLAUDE_CONFIG_DIR (containerEnv) makes
+  // .claude.json live inside it, too.
+  //
+  // The second mount is Docker-outside-of-Docker for Podman: it binds the
+  // host's rootless podman socket (Docker API compatible) into the container
+  // so Testcontainers and `aspire run` can create/start sibling containers.
+  // Mount sources are resolved by the engine that starts the sandbox:
+  // - macOS (podman machine): inside the machine VM, where rootless podman
+  //   runs as a user with the SAME UID as the macOS host user — host
+  //   prerequisite: `podman machine start`.
+  // - Linux (rootless podman on the host): directly on the host, as the
+  //   host user — one-time prerequisite:
+  //   `systemctl --user enable --now podman.socket`.
+  // In both cases the socket lives at /run/user/<your-uid>/podman/podman.sock.
+  // devcontainer.json cannot interpolate the UID, so 501 (the typical macOS
+  // first user) is pinned here; if `id -u` on your host differs, change the
+  // source path accordingly. Verify with:
+  //   podman run --rm -v /run/user/<your-uid>/podman/podman.sock:/t.sock \
+  //   docker.io/library/alpine:latest ls -l /t.sock
+  // The workspace itself is the default bind mount of the repository (no
+  // workspaceMount needed). Host (macOS) and container therefore share ONE
+  // frontend/node_modules tree via the bind mount — postCreateCommand wipes
+  // and reinstalls it in the container so native binaries (rollup, esbuild,
+  // @tailwindcss/oxide) match Linux; see README "Frontend dependencies".
+  "mounts": [
+    "source=claude-code-config-${devcontainerId},target=/home/vscode/.claude,type=volume",
+    "source=/run/user/501/podman/podman.sock,target=/var/run/docker.sock,type=bind"
+  ],
+
+  "containerEnv": {
+    "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+    // Claude Code talks to Ollama's Anthropic-compatible API directly in the cloud.
+    // Create an API key at https://ollama.com/settings/keys and export it on the
+    // host as OLLAMA_API_KEY before opening the container; it is forwarded here
+    // and never written to a file.
+    "OLLAMA_API_KEY": "${localEnv:OLLAMA_API_KEY}",
+    "ANTHROPIC_BASE_URL": "https://ollama.com",
+    "ANTHROPIC_AUTH_TOKEN": "${localEnv:OLLAMA_API_KEY}",
+    // Must be empty, otherwise Claude Code prefers it over the auth token.
+    "ANTHROPIC_API_KEY": "",
+    // Model for all tiers (main, Sonnet/Opus aliases, background Haiku tasks).
+    // The `[1m]` suffix tells Claude Code that the model has a 1M context
+    // window; the suffix is stripped before the request reaches Ollama. For a
+    // model with a different window, use CLAUDE_CODE_MAX_CONTEXT_TOKENS
+    // instead. Override per session with `claude --model <name>`.
+    "ANTHROPIC_MODEL": "glm-5.3-flash:cloud[1m]",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "glm-5.3-flash:cloud[1m]",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "glm-5.3-flash:cloud[1m]",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "glm-5.3-flash:cloud[1m]",
+    // No telemetry/update traffic to Anthropic from the sandbox.
+    "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+    "DISABLE_AUTOUPDATER": "1",
+    "CLAUDE_CONFIG_DIR": "/home/vscode/.claude",
+    // Container engine: talk to the mounted rootless-podman socket (mounted at
+    // /var/run/docker.sock in "mounts" above). Aspire's DCP invokes the docker
+    // CLI against this socket. Requires the docker CLI — installed by
+    // postCreateCommand.
+    "DOCKER_HOST": "unix:///var/run/docker.sock",
+    // Testcontainers against the host podman: the janitor (ryuk) misbehaves
+    // with a socket mount (same workaround the README documents for Podman).
+    "TESTCONTAINERS_RYUK_DISABLED": "true",
+    // Sibling containers publish their ports on the HOST; from inside this
+    // container "localhost" would loop back to this container's own network
+    // namespace. Podman resolves the host as host.containers.internal.
+    "TESTCONTAINERS_HOST_OVERRIDE": "host.containers.internal"
+  },
+
+  // ASP.NET (HTTP/HTTPS), Node/web (e.g. Next.js, Express), Vite dev/preview,
+  // and PostgreSQL: 35432 is DCP's proxy port for all-in-quiz-db (pinned via
+  // WithHostPort in the AppHost); db-port-relay.sh bridges it to the Podman
+  // host — see that script's header.
+  "forwardPorts": [3000, 5000, 5001, 5173, 4173, 35432],
+  "portsAttributes": {
+    "3000": { "label": "Web app (Node, e.g. Next.js/Express)" },
+    "4173": { "label": "Vite preview" },
+    "35432": { "label": "PostgreSQL (all-in-quiz-db via Aspire)" },
+    "5000": { "label": "ASP.NET HTTP" },
+    "5001": { "label": "ASP.NET HTTPS" },
+    "5173": { "label": "Vite dev server" }
+  },
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "ms-dotnettools.csdevkit", // C# Dev Kit (pulls the C# extension in automatically)
+        "csharpier.csharpier-vscode", // CSharpier — C# formatter (local tool: backend/dotnet-tools.json, options: .csharpierrc.json)
+        "esbenp.prettier-vscode",
+        "dbaeumer.vscode-eslint"
+      ],
+      "settings": {
+        // C#: format .cs files with CSharpier on save (tool + config as above)
+        "[csharp]": {
+          "editor.defaultFormatter": "csharpier.csharpier-vscode",
+          "editor.formatOnSave": true
+        },
+        "files.exclude": {
+          "**/bin": true,
+          "**/obj": true
+        },
+        "search.exclude": {
+          "**/node_modules": true,
+          "**/bin": true,
+          "**/obj": true
+        }
+      }
+    }
+  },
+
+  // Idempotent Claude Code + herdr setup; also runs on every (re)start so containers
+  // created before this script existed self-heal (e.g. "claude: command not found").
+  // db-port-relay.sh bridges Aspire's sibling-container port dials to the Podman
+  // host — see its header comment.
+  "postStartCommand": "bash .devcontainer/setup-claude.sh && bash .devcontainer/db-port-relay.sh",
+
+  // Quick check that the toolchain is ready (runs when the container is created).
+  // The frontend/node_modules tree is shared with the host via the workspace
+  // bind mount; the rm -rf wipes it so `npm install` builds a consistent
+  // Linux-native tree (see README "Frontend dependencies").
+  "postCreateCommand": "sudo apt-get update -qq && sudo apt-get install -y -qq docker.io && bash .devcontainer/setup-claude.sh && dotnet --version && node --version && npm --version && rm -rf frontend/node_modules && cd frontend && npm install && cd .. && docker --version && docker info --format 'container engine reachable: {{.ServerVersion}}' && aspire --version && echo 'container setup done'"
+}
